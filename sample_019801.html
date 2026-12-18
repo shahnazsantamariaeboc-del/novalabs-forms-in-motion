@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWITCH / YARD</title>
+<style>html,body{height:100%;margin:0;background:#080c17}body{display:grid;place-items:center}canvas{display:block;width:min(100vw,177.777778vh);height:auto;aspect-ratio:16/9}</style>
+</head><body>
+<canvas width="1920" height="1080" aria-label="A moving wayfinding poster built from hand-drawn glyph paths, junctions, rolling stock and synchronized station signals."></canvas>
+<script id="artwork">
+// SWITCH / YARD, 18 seconds. All geometry, including the lettering, lives here.
+// draw(c,t) renders one independent frame. Design grid 1920 x 1080.
+const K="#121b26",B="#173fde",R="#ff542d",W="#f9f2da",Y="#f7ce32",M="#a0f1c1",TAU=Math.PI*2;
+const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,f)=>a+(b-a)*f;
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+const ease=x=>{x=clamp(x);return x<.5?4*x**3:1-4*(1-x)**3};
+// Center lines for the custom condensed display alphabet.
+const letters={
+ A:"M0 100 L28 0 H34 L62 100 M12 65 H50", B:"M4 50 H33 C67 50 67 0 33 0 H4 V100 H34 C70 100 70 50 33 50",
+ C:"M58 23 C55 -9 3 -10 3 27 V73 C3 110 55 109 58 77", D:"M4 0 H30 Q59 0 59 31 V69 Q59 100 30 100 H4 Z",
+ E:"M59 0 H4 V100 H59 M4 49 H48", F:"M60 0 H4 V100 M4 49 H47",
+ G:"M60 21 C54 -10 3 -9 3 26 V73 C3 109 59 109 59 75 V54 H30",H:"M4 0 V100 M58 0 V100 M4 50 H58",
+ I:"M5 0 H57 M31 0 V100 M5 100 H57", J:"M10 0 H56 V73 C56 109 3 110 3 72",
+ K:"M4 0 V100 M60 0 L4 58 M25 38 L60 100", L:"M4 0 V100 H60", M:"M2 100 V0 L30 60 L60 0 V100",
+ N:"M3 100 V0 L59 100 V0",O:"M3 30 C3 -10 59 -10 59 30 V70 C59 110 3 110 3 70 Z",
+ P:"M4 100 V0 H32 C69 0 69 56 32 56 H4",Q:"M3 30 C3 -10 59 -10 59 30 V70 C59 110 3 110 3 70 Z M31 68 L65 107",
+ R:"M4 100 V0 H32 C68 0 68 53 32 53 H4 M32 53 L61 100",S:"M57 22 C57 -11 4 -7 4 22 C4 54 58 44 58 77 C58 106 4 110 4 78",
+ T:"M0 0 H62 M31 0 V100",U:"M3 0 V71 C3 109 59 109 59 71 V0",V:"M0 0 L29 100 H33 L62 0",
+ W:"M0 0 L8 100 L31 43 L54 100 L62 0", X:"M2 0 L60 100 M60 0 L2 100",Y:"M0 0 L31 54 L62 0 M31 54 V100",Z:"M1 0 H61 L1 100 H61",
+ 0:"M3 30 C3 -10 59 -10 59 30 V70 C59 110 3 110 3 70 Z",1:"M7 24 L34 0 V100 M5 100 H60",
+ 2:"M3 24 C3 -10 59 -9 59 24 Q59 37 47 49 L3 95 V100 H60",3:"M3 20 C9 -13 58 -3 58 23 Q58 48 31 48 H22 M31 48 C72 48 66 101 31 101 Q6 101 3 80",
+ 4:"M46 100 V0 H35 L0 67 H66",5:"M60 0 H6 L3 47 C34 30 59 43 59 70 C59 105 12 112 2 82",
+ 6:"M56 15 C45 -10 4 -4 4 27 V75 C4 108 59 108 59 74 C59 36 10 37 4 68",
+ 7:"M0 0 H61 V5 L16 100",8:"M31 47 C-6 47 -6 0 31 0 C68 0 68 47 31 47 C-8 47 -8 100 31 100 C70 100 70 47 31 47",
+ 9:"M7 85 C18 110 58 104 58 74 V25 C58 -8 3 -8 3 26 C3 64 52 63 58 32",
+ "/":"M0 109 L62 -9","-":"M0 50 H62","+":"M0 50 H62 M31 18 V82"
+};
+const paths=Object.fromEntries(Object.entries(letters).map(([k,d])=>[k,new Path2D(d)]));
+function draw(c,t) {
+ const box=(x,y,w,h,q,r=0)=>{c.fillStyle=q;if(!r)c.fillRect(x,y,w,h);else{c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}};
+ function circ(x,y,r,color,w=0){c.beginPath();c.arc(x,y,r,0,TAU);if(w){c.strokeStyle=color;c.lineWidth=w;c.stroke()}else{c.fillStyle=color;c.fill()}}
+ function line(d,col,w){c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(d))}
+ function shape(d,col){c.fillStyle=col;c.fill(new Path2D(d))}
+ function text(s,x,y,w,h,q,weight=12,spacing=32,lean=0){
+   c.save();c.translate(x,y);c.transform(1,0,-lean,1,lean*h,0);c.scale(w/((62+spacing)*s.length-spacing),h/100);
+   c.lineWidth=weight;c.lineJoin="round";c.lineCap="square";c.strokeStyle=q;
+   for(const l of s){if(paths[l])c.stroke(paths[l]);c.translate(62+spacing,0)}c.restore();
+ }
+ function arrow(x,y,size,color,angle=0){
+   c.save();c.translate(x,y);c.scale(size/100,size/100);c.rotate(angle);
+   shape("M-50 -10 H15 L-12 -38 L1 -52 L53 0 L1 52 L-12 38 L15 10 H-50Z",color);c.restore();
+ }
+ function star(x,y,r,col,n=13,a=0){
+   c.save();c.translate(x,y);c.rotate(a);
+   for(let j=0;j<n;j++){c.rotate(TAU/n);box(-r*.063,-r,r*.126,r,col)}c.restore();
+ }
+ function coin(x,y,r,col,ink,word,angle){
+   circ(x,y,r,col);circ(x,y,r*.87,ink,r*.025);
+   c.save();c.translate(x,y);c.rotate(angle);text(word,-r*.57,-r*.27,r*1.14,r*.54,ink,17,35);c.restore();
+ }
+ function ruler(ink,u){
+   for(let i=0;i<66;i++){let x=61+i*27.5;box(x,996,3,i%5?12:25,ink)}
+   let x=70+1740*smooth(u/4.2);
+   c.save();c.translate(x,988);shape("M-13 -16 H13 L0 3Z",ink);c.restore();
+ }
+ function poster(u){
+   box(-200,-200,2320,1480,W);
+   const beat=1-Math.cos(TAU*u/2);
+   box(60,61,1800,4,K);
+   text("METRO",68,99,146,27,K,12,33);
+   text("EASTBOUND",631,99,245,27,K,11,36);
+   text("LOCAL / EXPRESS",1437,99,418,27,K,10,38);
+   for(let j=0;j<3;j++)arrow(270+j*52+beat*5,112,38,[R,B,K][j]);
+   c.save();c.translate(0,18*(1+Math.cos(1.83*u)));
+   text("SWITCH",83,217,943,218,K,22,35,.092);
+   text("YARD",84,536,760,249,B,23,34,.095);
+   c.restore();
+   star(984,672,77,R,14,.13+u*.42);
+   // Three rails wrap around a rotating punched ticket.
+   c.save();c.translate(1532,548);c.rotate(.21+.037*Math.sin(u*3));
+   for(let j=3;j>=0;j--){let r=355-j*62;
+    c.beginPath();c.moveTo(-r,960);c.lineTo(-r,0);c.arc(0,0,r,Math.PI,TAU);c.lineTo(r,1020);
+    c.lineWidth=49;c.strokeStyle=[B,R,Y,K][j];c.stroke();
+   }
+   box(-134,-131,268,378,W,119);text("07",-83,-60,166,147,K,19,34);
+   for(let j=0;j<4;j++){let r=355-j*62,ang=Math.PI+Math.PI*(.5+.44*Math.sin(u*1.6+j*1.34-1.4));
+    circ(Math.cos(ang)*r,Math.sin(ang)*r,15,W);}
+   c.restore();
+   box(0,881,1121,199,W);box(61,883,1013,6,K);
+   text("PLATFORM",65,930,215,29,K,13,29);
+   text("SEVEN",435,930,142,29,K,13,29);arrow(1048,942,54,K);
+   for(let i=0;i<33;i++)box(63+i*23,1001,3,12+(i%4===0?16:0),K);
+   box(63+711*(.5+.49*Math.sin(1.8*u)),993,8,38,R);
+ }
+ function lines(u){
+   box(0,0,1920,1080,B);c.save();c.translate(-65*u+46,-95);
+   for(let i=0;i<35;i++)for(let j=0;j<22;j++)circ(i*72,j*68,2.2,"#5875f8");
+   c.restore();
+   text("07",114,137,681,722,W,14,23,-.02);
+   c.save();c.translate(-170+64*Math.cos(u),20);
+   for(let j=0;j<3;j++){
+    const y=730-j*88,x=919+j*88;
+    let d="M-60 "+y+" H"+(x-132)+" Q"+x+" "+y+" "+x+" "+(y-132)+" V"+(434-j*88)+" q0 -100 100 -100 h296 q100 0 100 100 v120 q0 100 100 100 h840";
+    line(d,B,91);line(d,[Y,R,K][j],70);
+    c.save();c.setLineDash([5,43]);c.lineDashOffset=-160*u-j*22;line(d,W,10);c.restore();
+   }
+   for(let i=0;i<6;i++){
+     const x=220+i*160,y=730-88*(i%3);
+     circ(x,y,24,K);circ(x,y,13,i%2?W:M);
+   }
+   c.restore();
+   const a=1+.04*Math.sin(u*5);
+   coin(1518,655,202*a,M,K,"GO",.12*Math.cos(u*2)-.13);
+   text("WEST LINK",1375,57,421,56,W,15,26);
+   for(let j=0;j<5;j++)arrow(1121+j*169+42*Math.sin(2.5*u-j*.55),925,95,j%2?Y:W,-Math.PI*.25);
+   ruler(W,u);
+ }
+ function train(u){
+   box(-20,-20,2000,1200,R);circ(1440,320,246,Y);
+   for(let j=0;j<3;j++){
+    let pace=[42,90,170][j],shift=pace*u;
+    for(let i=-4;i<23;i++){
+     const x=i*162-shift,w=165+40*Math.cos(i*7+j),y=315+j*89+134*Math.sin(17*i+j*47);
+     box(x,y,w,780,[W,B,K][j]);box(x+24,y-28,28,34,[W,B,K][j]);
+     if(j!==0)for(let k=0;k<4;k++)for(let l=0;l<Math.floor((780-y)/48);l++)if((i*k+l*7)%5)box(x+15+31*k,y+26+45*l,15,23,j===2?B:W);
+    }
+   }
+   c.save();c.translate(960,770);c.rotate(-.128);box(-1450,-118,2900,582,K);box(-1450,56,2900,25,W);
+   for(let n=-1;n<=19;n++)box(-1200+163*n-(u*658%163),95,107,26,Y);
+   const slide=-890+1450*ease((u+.12)/4.6);
+   for(let j=-4;j<3;j++){
+    c.save();c.translate(640*j+slide,-26+2*Math.sin(9*u+j));
+    circ(153,34,53,K);circ(153,34,33,Y);circ(475,34,53,K);circ(475,34,33,Y);
+    box(4,-273,626,300,W,44);box(5,-137,624,49,R);
+    box(32,-235,559,108,K,16);
+    for(let i=0;i<6;i++){
+      let x=51+i*93;
+      box(x,-222,73,82,i===0?Y:B,6);
+      if(i%2===0){circ(x+38,-183,16,K);circ(x+38,-147,22,K)}
+      box(x+6,-220,8,55,"rgba(255,255,255,.29)",3);
+    }
+    text(j%2?"EAST":"LINK",68,-56,130,28,K,14,31);
+    arrow(558,-42,50,B);text("07",432,-66,59,53,K,17,26);c.restore();
+   }
+   c.restore();
+   for(let j=0;j<3;j++)box(0,978+23*j,1920,10,[W,R,Y][j]);
+   box(64,61,765,138,K,4);text("THE EXPRESS",105,101,572,52,W,16,28);arrow(756,128,68,Y);
+ }
+ function end(u){
+   box(0,0,1920,1080,Y);c.save();c.translate(597,530);c.rotate(-.3+.45*u);
+   for(let i=0;i<7;i++){const r=416-i*53;
+     circ(0,0,r,[K,R,K,W,B,W,K][i],31);
+     c.rotate(.7*u+1.5*i);circ(r,0,35,Y);circ(r,0,22,[K,R,K,W,B,W,K][i]);
+   }c.restore();
+   arrow(597,530,126,K,Math.PI*.5*Math.floor(u/.8)+Math.PI*.5*ease(((u%.8)-.5)/.27));
+   text("NEXT",1134,174,652,199,K,22,38,.04);
+   text("STOP",1132,480,651,203,K,22,37,.04);
+   box(1112,788,709,116,K,6);text("YARD",1151,825,171,43,Y,16,32);text("07",1689,822,86,48,W,18,34);
+   for(let i=0;i<4;i++)arrow(1395+i*61+6*Math.sin(i+u*7),847,39,i===Math.floor(u*4)%4?R:W);
+   ruler(K,u);
+ }
+ // Slanted ticket wipes make each cut on a fully covered frame.
+ const cuts=[3.25,7.3,11.75,15.8],scenes=[poster,lines,train,end,poster];
+ let n=cuts.filter(x=>t>=x).length;
+ scenes[n](n===0?t:n===4?t-18:t-cuts[n-1]);
+ for(let j=0;j<cuts.length;j++){
+   let d=t-cuts[j];if(Math.abs(d)>.48)continue;
+   c.save();c.translate(-4690+5920*smooth((d+.48)/.96),0);c.transform(1,0,-.27,1,0,0);
+   for(let h=0;h<5;h++)box(1600+h*534,-30,542,1200,[B,R,Y,K,M][(h+j)%5]);c.restore();
+ }
+}
+
+</script>
+<script>
+"use strict";
+const screen2d=document.querySelector("canvas").getContext("2d",{alpha:false});
+const frameRate=30, frameCount=540;
+let active=true,anchor=performance.now(),saved=0,visible=-1;
+function paintFrame(n){n=(n+frameCount)%frameCount; visible=n;screen2d.save();draw(screen2d,n/frameRate);screen2d.restore();}
+function animate(now){if(active){let n=(saved+Math.max(0,Math.floor((now-anchor)*frameRate/1000)))%frameCount;if(n!==visible)paintFrame(n);}requestAnimationFrame(animate);}
+addEventListener("keydown",ev=>{if(!["Space","Home","ArrowLeft","ArrowRight"].includes(ev.code))return;ev.preventDefault(); saved=visible; anchor=performance.now();if(ev.code==="Space"){active=!active;return;}active=false;paintFrame(ev.code==="Home"?0:saved+(ev.code==="ArrowLeft"?-1:1));});
+paintFrame(0);requestAnimationFrame(animate);
+</script></body></html>
